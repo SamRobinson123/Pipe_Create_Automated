@@ -31,3 +31,37 @@ def test_long_sections_split_on_blank_lines():
     assert len(chunks) > 1
     assert all(len(c['text']) <= 4000 for c in chunks)
     assert all(c['section'] == 'Big' for c in chunks)
+
+
+def test_knowledge_base_roundtrip(tmp_path):
+    from pipeline.knowledge import KnowledgeBase
+    docs = tmp_path / 'docs'
+    docs.mkdir()
+    (docs / 'winrate.md').write_text(
+        '# Win rate split\n\nWe keep In-Q and Pre-Q win rates separate because '
+        'in-quarter deals are logged near signing and win far more often.',
+        encoding='utf-8')
+    (docs / 'slip.md').write_text(
+        '# Slip\n\nSlip measures which quarter created pipe resolves in, '
+        'relative to its creation quarter.', encoding='utf-8')
+    kb = KnowledgeBase(tmp_path / 'index')
+    n = kb.reindex([docs / 'winrate.md', docs / 'slip.md'], root=tmp_path)
+    assert n == 2
+    hits = kb.search('why are there two win rates', k=1)
+    assert hits[0]['source'] == 'docs/winrate.md'
+    assert hits[0]['section'] == 'Win rate split'
+
+
+def test_reindex_replaces_stale_chunks(tmp_path):
+    from pipeline.knowledge import KnowledgeBase
+    doc = tmp_path / 'a.md'
+    doc.write_text('# Old\n\n' + 'old content about deprecated things ' * 3,
+                   encoding='utf-8')
+    kb = KnowledgeBase(tmp_path / 'index')
+    kb.reindex([doc], root=tmp_path)
+    doc.write_text('# New\n\n' + 'fresh content about current things ' * 3,
+                   encoding='utf-8')
+    n = kb.reindex([doc], root=tmp_path)
+    assert n == 1
+    hits = kb.search('content', k=5)
+    assert {h['section'] for h in hits} == {'New'}

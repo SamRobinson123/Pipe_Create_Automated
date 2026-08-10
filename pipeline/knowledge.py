@@ -43,3 +43,40 @@ def _split_max(body):
     if cur:
         pieces.append(cur)
     return pieces
+
+
+class KnowledgeBase:
+    """Thin wrapper over a local Chroma collection. Default local embedding
+    function (no API key); swapping providers is a reindex away."""
+
+    def __init__(self, index_dir):
+        import chromadb
+        self._client = chromadb.PersistentClient(path=str(index_dir))
+
+    def reindex(self, doc_paths, root):
+        """Drop and rebuild from the given markdown files. Full rebuild every
+        time — the index can never drift silently from the docs."""
+        try:
+            self._client.delete_collection('docs')
+        except Exception:
+            pass  # first build
+        col = self._client.create_collection('docs')
+        chunks = []
+        for path in doc_paths:
+            rel = path.relative_to(root).as_posix()
+            chunks.extend(chunk_markdown(path.read_text(encoding='utf-8'), rel))
+        if chunks:
+            col.add(
+                ids=[f'{c["source"]}#{i}' for i, c in enumerate(chunks)],
+                documents=[c['text'] for c in chunks],
+                metadatas=[{'source': c['source'], 'section': c['section']}
+                           for c in chunks])
+        return len(chunks)
+
+    def search(self, query, k=5):
+        col = self._client.get_collection('docs')
+        res = col.query(query_texts=[query], n_results=k)
+        return [{'text': d, 'source': m['source'], 'section': m['section'],
+                 'distance': dist}
+                for d, m, dist in zip(res['documents'][0], res['metadatas'][0],
+                                      res['distances'][0])]
