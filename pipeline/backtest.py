@@ -17,7 +17,7 @@ import pandas as pd
 
 from pipeline.pipe_create_model import (
     back_solve, compute_assumptions, compute_historic_floor,
-    first_snapshot_per_opp, last_snapshot_per_opp, to_quarter, quarters_out,
+    first_snapshot_per_opp, last_snapshot_per_opp,
 )
 
 PRE_QUARTER_BUFFER_DAYS = 14

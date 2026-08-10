@@ -1,6 +1,5 @@
 import datetime
 import openpyxl
-import pandas as pd
 import pytest
 from pipeline.inputs import load_targets, targets_for_quarter, load_headcount
 

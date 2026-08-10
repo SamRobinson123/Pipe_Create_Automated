@@ -1,6 +1,6 @@
 import pandas as pd
 import pytest
-from pipeline.backtest import day1_open_pipe, quarter_actuals, replay_quarter
+from pipeline.backtest import day1_open_pipe, quarter_actuals
 
 
 def make_snap(rows):

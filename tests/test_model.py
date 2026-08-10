@@ -2,7 +2,7 @@ import pandas as pd
 import pytest
 from pipeline.pipe_create_model import (
     to_quarter, quarters_out, fq_label, trailing_start,
-    rollup_thin_samples, compute_win_rate, compute_mix_split, compute_asp,
+    compute_win_rate, compute_mix_split, compute_asp,
     compute_slip_dist, compute_waterfall_dist, compute_assumptions, back_solve,
     compute_historic_floor,
 )

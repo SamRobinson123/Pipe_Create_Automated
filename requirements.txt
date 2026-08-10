@@ -7,3 +7,5 @@ openpyxl
 streamlit
 pytest
 chromadb
+# 1.43.0 breaks `import chromadb` (missing _exporter_metrics); pin to chromadb's range
+opentelemetry-exporter-otlp-proto-grpc==1.37.0
