@@ -1,14 +1,13 @@
 """Shared helpers for the Streamlit pages: cached data access, scenario
 overrides, and common UI chrome. Pure logic (apply_overrides) is testable
 without Streamlit."""
-import copy
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-from pipeline.pipe_create_model import compute_assumptions
+from pipeline.pipe_create_model import compute_assumptions, apply_overrides  # noqa: F401 — re-export for pages
 from pipeline.synapse_pull import load_cache
 from pipeline.inputs import load_targets, load_headcount
 
@@ -16,31 +15,6 @@ ROOT = Path(__file__).parent
 DATA = ROOT / 'data'
 TARGETS_XLSX = ROOT / 'Targets.xlsx'
 HEADCOUNT_XLSX = ROOT / 'Headcount.xlsx'
-
-
-def apply_overrides(assumptions, overrides):
-    """overrides: {(block, territory): value}. Blocks 'Win_Rate', 'In_Q_Win_Rate',
-    'Pre_Q_Win_Rate' and 'ASP' replace the scalar. 'Slip_0' / 'Waterfall_0' set
-    that dict's '0' bucket and rescale the remaining buckets so the distribution
-    still sums to 1."""
-    out = assumptions.copy(deep=True)
-    for (block, territory), value in overrides.items():
-        mask = out['Booking_Team_Static'] == territory
-        if not mask.any():
-            continue
-        idx = out.index[mask][0]
-        if block in ('Win_Rate', 'In_Q_Win_Rate', 'Pre_Q_Win_Rate', 'ASP'):
-            out.loc[idx, block] = value
-        elif block in ('Slip_0', 'Waterfall_0'):
-            col = 'Slip_Dist' if block == 'Slip_0' else 'Waterfall_Dist'
-            dist = copy.deepcopy(out.at[idx, col]) or {}
-            rest = {k: v for k, v in dist.items() if k != '0'}
-            rest_sum = sum(rest.values())
-            scale = (1 - value) / rest_sum if rest_sum > 0 else 0
-            new = {k: v * scale for k, v in rest.items()}
-            new['0'] = value
-            out.at[idx, col] = new
-    return out
 
 
 # cache_resource, NOT cache_data: cache_data unpickles a fresh copy of the

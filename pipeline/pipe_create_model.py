@@ -5,6 +5,8 @@ gtm-context/gtm/context/models/pipe-create-target-design.md.
 Every rate is a flat historical rate over a trailing window ending at `as_of`;
 no input row dated after `as_of` may influence any output (back-test rule).
 """
+import copy
+
 import pandas as pd
 
 SAMPLE_FLOOR_DEFAULT = 30
@@ -347,3 +349,28 @@ def back_solve(assumptions, targets_by_territory, quarters_ahead, historic_floor
         'Territory', 'Bookings_Target', 'Expected_Bookings_From_Open_Pipe',
         'Bookings_Gap', 'Pipe_Create_Raw', 'Historic_Floor', 'Pipe_Create_Needed',
         'Implied_Opp_Count'])
+
+
+def apply_overrides(assumptions, overrides):
+    """overrides: {(block, territory): value}. Blocks 'Win_Rate', 'In_Q_Win_Rate',
+    'Pre_Q_Win_Rate' and 'ASP' replace the scalar. 'Slip_0' / 'Waterfall_0' set
+    that dict's '0' bucket and rescale the remaining buckets so the distribution
+    still sums to 1."""
+    out = assumptions.copy(deep=True)
+    for (block, territory), value in overrides.items():
+        mask = out['Booking_Team_Static'] == territory
+        if not mask.any():
+            continue
+        idx = out.index[mask][0]
+        if block in ('Win_Rate', 'In_Q_Win_Rate', 'Pre_Q_Win_Rate', 'ASP'):
+            out.loc[idx, block] = value
+        elif block in ('Slip_0', 'Waterfall_0'):
+            col = 'Slip_Dist' if block == 'Slip_0' else 'Waterfall_Dist'
+            dist = copy.deepcopy(out.at[idx, col]) or {}
+            rest = {k: v for k, v in dist.items() if k != '0'}
+            rest_sum = sum(rest.values())
+            scale = (1 - value) / rest_sum if rest_sum > 0 else 0
+            new = {k: v * scale for k, v in rest.items()}
+            new['0'] = value
+            out.at[idx, col] = new
+    return out

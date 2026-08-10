@@ -352,3 +352,41 @@ def test_compute_historic_floor_windows_prior_year_quarter():
     ]
     floor = compute_historic_floor(make_fact(rows), quarter_start='2026-08-01')
     assert floor.loc['T1'] == pytest.approx(300.0)
+
+
+# --- apply_overrides (moved into model core from app_lib) ---
+
+def _mini_assumptions():
+    return pd.DataFrame([{
+        'Booking_Team_Static': 'DACH',
+        'Win_Rate': 0.40, 'In_Q_Win_Rate': 0.35, 'Pre_Q_Win_Rate': 0.45,
+        'ASP': 100000.0,
+        'Slip_Dist': {'0': 0.6, '1': 0.3, '2': 0.1},
+        'Waterfall_Dist': {'0': 0.5, '1': 0.4, '3+': 0.1},
+        'Open_Pipe': 1_000_000.0,
+    }])
+
+
+def test_apply_overrides_in_model_core_scalar():
+    from pipeline.pipe_create_model import apply_overrides
+    base = _mini_assumptions()
+    out = apply_overrides(base, {('In_Q_Win_Rate', 'DACH'): 0.30})
+    assert out.loc[0, 'In_Q_Win_Rate'] == 0.30
+
+
+def test_apply_overrides_baseline_immutable():
+    from pipeline.pipe_create_model import apply_overrides
+    base = _mini_assumptions()
+    apply_overrides(base, {('In_Q_Win_Rate', 'DACH'): 0.30,
+                           ('Slip_0', 'DACH'): 0.8})
+    assert base.loc[0, 'In_Q_Win_Rate'] == 0.35
+    assert base.loc[0, 'Slip_Dist'] == {'0': 0.6, '1': 0.3, '2': 0.1}
+
+
+def test_apply_overrides_slip_rescales_to_one():
+    from pipeline.pipe_create_model import apply_overrides
+    base = _mini_assumptions()
+    out = apply_overrides(base, {('Slip_0', 'DACH'): 0.8})
+    dist = out.loc[0, 'Slip_Dist']
+    assert dist['0'] == 0.8
+    assert abs(sum(dist.values()) - 1.0) < 1e-9
