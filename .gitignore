@@ -1,0 +1,11 @@
+.env
+data/*
+!data/backtest_history.parquet
+output/
+__pycache__/
+*.pyc
+.remember/
+*.xlsm
+Targets.xlsx
+Headcount.xlsx
+.superpowers/

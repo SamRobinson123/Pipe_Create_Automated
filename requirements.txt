@@ -1,0 +1,8 @@
+pandas
+pyarrow
+pyodbc
+azure-identity
+python-dotenv
+openpyxl
+streamlit
+pytest
