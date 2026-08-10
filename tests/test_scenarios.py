@@ -80,3 +80,23 @@ def test_draft_singleton(store):
     b = store.draft_id('sam')
     assert a == b
     assert store.list() == []  # draft hidden from the named-scenario list
+
+
+def test_compare_scenarios_delta():
+    import pandas as pd
+    from pipeline.scenarios import compare_scenarios
+    base = pd.DataFrame([{
+        'Booking_Team_Static': 'DACH',
+        'Win_Rate': 0.40, 'In_Q_Win_Rate': 0.50, 'Pre_Q_Win_Rate': 0.40,
+        'ASP': 100000.0,
+        'Slip_Dist': {'0': 0.5, '1': 0.5},
+        'Waterfall_Dist': {'0': 1.0},
+        'Open_Pipe': 0.0,
+    }])
+    targets = {'DACH': 1_000_000.0}
+    out = compare_scenarios(base, targets, 0, {}, {('In_Q_Win_Rate', 'DACH'): 0.25})
+    row = out.iloc[0]
+    # A: 1M / (0.5 * 0.50) = 4M ; B: 1M / (0.5 * 0.25) = 8M
+    assert row['Pipe_Create_Needed_A'] == 4_000_000.0
+    assert row['Pipe_Create_Needed_B'] == 8_000_000.0
+    assert row['Delta'] == 4_000_000.0

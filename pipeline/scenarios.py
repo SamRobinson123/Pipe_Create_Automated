@@ -149,3 +149,19 @@ class ScenarioStore:
             'VALUES (?,?,?,?,?,?,?,?,?,?)',
             (_now(), scenario_id, action, block, territory,
              baseline_value, value, rationale, origin, author))
+
+
+def compare_scenarios(assumptions, targets_by_territory, quarters_ahead,
+                      overrides_a, overrides_b, historic_floor=None):
+    """Side-by-side asks for two override sets on the same baseline.
+    Pure — pass ScenarioStore.overrides_dict(id) or an ephemeral dict."""
+    from pipeline.pipe_create_model import apply_overrides, back_solve
+    a = back_solve(apply_overrides(assumptions, overrides_a),
+                   targets_by_territory, quarters_ahead, historic_floor)
+    b = back_solve(apply_overrides(assumptions, overrides_b),
+                   targets_by_territory, quarters_ahead, historic_floor)
+    out = (a[['Territory', 'Pipe_Create_Needed']]
+           .merge(b[['Territory', 'Pipe_Create_Needed']],
+                  on='Territory', suffixes=('_A', '_B')))
+    out['Delta'] = out['Pipe_Create_Needed_B'] - out['Pipe_Create_Needed_A']
+    return out
