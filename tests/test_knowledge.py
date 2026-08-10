@@ -65,3 +65,14 @@ def test_reindex_replaces_stale_chunks(tmp_path):
     assert n == 1
     hits = kb.search('content', k=5)
     assert {h['section'] for h in hits} == {'New'}
+
+
+def test_corpus_paths_finds_repo_docs():
+    from pathlib import Path
+    from pipeline.reindex import corpus_paths
+    root = Path(__file__).resolve().parents[1]
+    paths = corpus_paths(root)
+    rels = {p.relative_to(root).as_posix() for p in paths}
+    assert 'CLAUDE.md' in rels
+    assert 'gtm-context/gtm/context/sql/conventions.md' in rels
+    assert all(p.suffix == '.md' for p in paths)
