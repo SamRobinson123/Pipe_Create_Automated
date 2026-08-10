@@ -1,6 +1,7 @@
 """Shared helpers for the Streamlit pages: cached data access, scenario
 overrides, and common UI chrome. Pure logic (apply_overrides) is testable
 without Streamlit."""
+import getpass
 from datetime import datetime
 from pathlib import Path
 
@@ -78,14 +79,44 @@ def pull_summaries(data):
     }
 
 
+AUTHOR = getpass.getuser()
+
+
+@st.cache_resource
+def get_store():
+    from pipeline.scenarios import ScenarioStore
+    return ScenarioStore(DATA / 'scenarios.db')
+
+
 def overrides():
-    return st.session_state.setdefault('overrides', {})
+    store = get_store()
+    return store.overrides_dict(store.draft_id(AUTHOR))
+
+
+def set_override(block, territory, value, baseline_value, rationale=''):
+    """Write a user-directed override to the draft scenario. Returns a warning
+    string (large change) or None; raises ValueError if the value is blocked."""
+    from pipeline.scenarios import validate_override
+    ok, msg = validate_override(block, value, baseline_value)
+    if not ok:
+        raise ValueError(msg)
+    store = get_store()
+    store.set_override(store.draft_id(AUTHOR), block, territory, value,
+                       baseline_value, rationale, 'user', AUTHOR)
+    return msg
+
+
+def clear_overrides():
+    store = get_store()
+    sid = store.draft_id(AUTHOR)
+    for (block, territory) in list(store.overrides_dict(sid)):
+        store.remove_override(sid, block, territory, AUTHOR)
 
 
 def scenario_banner():
     n = len(overrides())
     if n:
-        st.warning(f'SCENARIO — {n} assumption(s) modified from base. '
+        st.warning(f'SCENARIO (draft) — {n} assumption(s) modified from base. '
                    'Reset on the Assumptions page.', icon='⚠️')
 
 

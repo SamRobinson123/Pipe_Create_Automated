@@ -24,8 +24,19 @@ st.caption(f'All rates: trailing {TRAILING_QUARTERS_DEFAULT} quarters ending tod
            '"Rolled up" = territory sample below floor; rate borrowed from Region/Geo.')
 
 if ovr and st.button('Reset all overrides to base'):
-    ovr.clear()
+    app_lib.clear_overrides()
     st.rerun()
+
+
+def _apply(block, terr, value, baseline_value, rationale):
+    """Stage one override on the draft scenario; surface block/warning inline."""
+    try:
+        warning = app_lib.set_override(block, terr, value, baseline_value, rationale)
+    except ValueError as e:
+        st.error(str(e))
+        return
+    if warning:
+        st.caption(warning)
 
 w = base.attrs.get('window', {})
 sums = app_lib.pull_summaries(data)
@@ -54,11 +65,12 @@ with st.expander('Override a territory win rate'):
                        ovr.get(('In_Q_Win_Rate', terr), cur_in), 0.01, key='wr_in_val')
     val_pre = st.slider('Pre-Q win rate', 0.0, 1.0,
                         ovr.get(('Pre_Q_Win_Rate', terr), cur_pre), 0.01, key='wr_pre_val')
+    why = st.text_input('Rationale (optional)', key='wr_why')
     if st.button('Apply', key='wr_apply'):
         if val_in != cur_in:
-            ovr[('In_Q_Win_Rate', terr)] = val_in
+            _apply('In_Q_Win_Rate', terr, val_in, cur_in, why)
         if val_pre != cur_pre:
-            ovr[('Pre_Q_Win_Rate', terr)] = val_pre
+            _apply('Pre_Q_Win_Rate', terr, val_pre, cur_pre, why)
         st.rerun()
 
 with st.expander('Show the math — Win Rate'):
@@ -102,8 +114,9 @@ with st.expander('Override a territory in-quarter slip (Q+0 bucket)'):
     row = base.loc[base['Booking_Team_Static'] == terr].iloc[0]
     cur = (row['Slip_Dist'] or {}).get('0', 0.0) if isinstance(row['Slip_Dist'], dict) else 0.0
     val = st.slider('In-quarter %', 0.0, 1.0, ovr.get(('Slip_0', terr), cur), 0.01, key='slip_val')
+    why = st.text_input('Rationale (optional)', key='slip_why')
     if st.button('Apply', key='slip_apply'):
-        ovr[('Slip_0', terr)] = val
+        _apply('Slip_0', terr, val, cur, why)
         st.rerun()
 
 with st.expander('Show the math — Slip'):
@@ -167,8 +180,9 @@ with st.expander('Override a territory ASP'):
     cur = float(base.loc[base['Booking_Team_Static'] == terr, 'ASP'].iloc[0] or 0)
     val = st.number_input('ASP ($)', min_value=0.0, value=ovr.get(('ASP', terr), cur),
                           step=1000.0, key='asp_val')
+    why = st.text_input('Rationale (optional)', key='asp_why')
     if st.button('Apply', key='asp_apply'):
-        ovr[('ASP', terr)] = val
+        _apply('ASP', terr, val, cur, why)
         st.rerun()
 
 with st.expander('Show the math — ASP'):
@@ -185,5 +199,7 @@ with st.expander('Show the math — ASP'):
 
 if ovr:
     st.subheader('Active overrides')
-    st.table(pd.DataFrame([{'Block': b, 'Territory': t, 'Value': v}
-                           for (b, t), v in ovr.items()]))
+    store = app_lib.get_store()
+    detail = store.overrides_detail(store.draft_id(app_lib.AUTHOR))
+    st.table(pd.DataFrame(detail)[['block', 'territory', 'baseline_value',
+                                   'override_value', 'rationale', 'origin']])

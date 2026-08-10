@@ -25,3 +25,18 @@ def test_no_override_is_identity_copy():
     out = apply_overrides(b, {})
     assert out.iloc[0]['Win_Rate'] == b.iloc[0]['Win_Rate']
     assert out is not b   # never mutate the base frame
+
+
+def test_draft_overrides_shape_matches_apply_overrides(tmp_path):
+    from pipeline.scenarios import ScenarioStore
+    from pipeline.pipe_create_model import apply_overrides
+    import pandas as pd
+    store = ScenarioStore(tmp_path / 's.db')
+    sid = store.draft_id('sam')
+    store.set_override(sid, 'Win_Rate', 'DACH', 0.30, 0.40, 'test', 'user', 'sam')
+    base = pd.DataFrame([{'Booking_Team_Static': 'DACH', 'Win_Rate': 0.40,
+                          'In_Q_Win_Rate': 0.35, 'Pre_Q_Win_Rate': 0.45, 'ASP': 1.0,
+                          'Slip_Dist': {'0': 1.0}, 'Waterfall_Dist': {'0': 1.0},
+                          'Open_Pipe': 0.0}])
+    out = apply_overrides(base, store.overrides_dict(sid))
+    assert out.loc[0, 'Win_Rate'] == 0.30
